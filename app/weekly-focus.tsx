@@ -2,31 +2,31 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import { BottomNav } from "../src/components/bottomnav";
 import {
-    FinancialDecision,
-    getFinancialDecisions,
+  FinancialDecision,
+  getFinancialDecisions,
 } from "../src/storage/financialDecisions";
 import {
-    FinancialGoal,
-    getFinancialGoals,
+  FinancialGoal,
+  getFinancialGoals,
 } from "../src/storage/financialGoals";
 import {
-    FinancialProfile,
-    getFinancialProfile,
+  FinancialProfile,
+  getFinancialProfile,
 } from "../src/storage/financialProfile";
 import {
-    WeeklyFocusCheckIn,
-    addWeeklyFocusCheckIn,
-    getWeeklyFocusCheckIns,
+  WeeklyFocusCheckIn,
+  addWeeklyFocusCheckIn,
+  getWeeklyFocusCheckIns,
 } from "../src/storage/weeklyFocus";
 import { colors, gradients, radius, spacing } from "../src/theme/theme";
 
@@ -58,6 +58,72 @@ function getWeekId() {
   firstDay.setHours(0, 0, 0, 0);
 
   return firstDay.toISOString().slice(0, 10);
+}
+
+function getMonday(date: Date) {
+  const d = new Date(date);
+
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+
+  d.setDate(diff);
+  d.setHours(0, 0, 0, 0);
+
+  return d;
+}
+
+function getWeekIdFromDate(date: Date) {
+  return getMonday(date).toISOString().slice(0, 10);
+}
+
+function calculateWeeklyStreak(checkIns: WeeklyFocusCheckIn[]) {
+  if (checkIns.length === 0) {
+    return 0;
+  }
+
+  const uniqueWeeks = Array.from(
+    new Set(checkIns.map((item) => item.weekId)),
+  ).sort((a, b) => (a < b ? 1 : -1));
+
+  let streak = 0;
+
+  const currentMonday = getMonday(new Date());
+
+  for (let i = 0; i < uniqueWeeks.length; i++) {
+    const expectedDate = new Date(currentMonday);
+
+    expectedDate.setDate(currentMonday.getDate() - i * 7);
+
+    const expectedWeekId = getWeekIdFromDate(expectedDate);
+
+    if (uniqueWeeks[i] === expectedWeekId) {
+      streak++;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
+}
+
+function getFocusLevel(streak: number) {
+  if (streak >= 10) {
+    return "Elite Focus";
+  }
+
+  if (streak >= 7) {
+    return "Imparable";
+  }
+
+  if (streak >= 4) {
+    return "Consistente";
+  }
+
+  if (streak >= 2) {
+    return "En movimiento";
+  }
+
+  return "Reiniciando";
 }
 
 function getGoalProgress(goal: FinancialGoal) {
@@ -213,6 +279,9 @@ export default function WeeklyFocusScreen() {
   const currentWeekCheckIn = checkIns.find((item) => item.weekId === weekId);
   const isCompleted = Boolean(currentWeekCheckIn);
 
+  const streak = calculateWeeklyStreak(checkIns);
+  const focusLevel = getFocusLevel(streak);
+
   const activeGoalProgress = activeGoal ? getGoalProgress(activeGoal) : 0;
   const activeGoalWeekly = activeGoal ? getWeeklyContribution(activeGoal) : 0;
   const activeGoalRemaining = activeGoal ? getRemaining(activeGoal) : 0;
@@ -264,6 +333,27 @@ export default function WeeklyFocusScreen() {
               No necesitas hacerlo todo. XTRA FOCUS elige una acción concreta
               para que avances sin saturarte.
             </Text>
+            <View style={styles.streakCard}>
+              <View style={styles.streakTop}>
+                <Text style={styles.streakEmoji}>🔥</Text>
+
+                <View style={styles.streakCopy}>
+                  <Text style={styles.streakTitle}>
+                    {streak === 0
+                      ? "Empieza tu racha semanal"
+                      : `${streak} semana${streak > 1 ? "s" : ""} seguida${
+                          streak > 1 ? "s" : ""
+                        }`}
+                  </Text>
+
+                  <Text style={styles.streakSubtitle}>{focusLevel}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.streakText}>
+                Las pequeñas decisiones repetidas crean estabilidad financiera.
+              </Text>
+            </View>
           </View>
 
           <View style={styles.actionCard}>
@@ -752,5 +842,53 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontSize: 20,
     fontWeight: "900",
+  },
+
+  streakCard: {
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: "rgba(103,232,249,0.16)",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+
+  streakTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginBottom: spacing.sm,
+  },
+
+  streakEmoji: {
+    fontSize: 34,
+  },
+
+  streakCopy: {
+    flex: 1,
+  },
+
+  streakTitle: {
+    color: colors.text,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: "900",
+    letterSpacing: -0.8,
+    marginBottom: 4,
+  },
+
+  streakSubtitle: {
+    color: colors.cyan,
+    fontSize: 13,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+
+  streakText: {
+    color: colors.text2,
+    fontSize: 14,
+    lineHeight: 22,
   },
 });

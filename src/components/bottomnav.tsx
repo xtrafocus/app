@@ -1,32 +1,37 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-
 import { colors, radius, spacing } from "../theme/theme";
 
 const navItems = [
   {
     label: "Panel",
-    icon: "◎",
+    icon: "grid-outline",
+    activeIcon: "grid",
     route: "/dashboard",
   },
   {
     label: "Objetivos",
-    icon: "🎯",
+    icon: "flag-outline",
+    activeIcon: "flag",
     route: "/goals",
   },
   {
     label: "Decidir",
-    icon: "🧠",
+    icon: "sparkles-outline",
+    activeIcon: "sparkles",
     route: "/decide",
   },
   {
     label: "Semana",
-    icon: "⚡",
+    icon: "flash-outline",
+    activeIcon: "flash",
     route: "/weekly-focus",
   },
   {
     label: "Perfil",
-    icon: "◉",
+    icon: "person-outline",
+    activeIcon: "person",
     route: "/profile",
   },
 ];
@@ -53,9 +58,11 @@ export function BottomNav() {
               style={[styles.navItem, active && styles.navItemActive]}
               onPress={() => goTo(item.route)}
             >
-              <Text style={[styles.icon, active && styles.iconActive]}>
-                {item.icon}
-              </Text>
+              <Ionicons
+                name={item.icon as any}
+                size={22}
+                color={active ? colors.cyan : colors.text3}
+              />
 
               <Text style={[styles.label, active && styles.labelActive]}>
                 {item.label}
@@ -73,12 +80,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: spacing.md,
     right: spacing.md,
-    bottom: 18,
+    bottom: 12,
     zIndex: 50,
   },
 
   nav: {
-    minHeight: 74,
+    height: 66,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.line,
@@ -92,22 +99,22 @@ const styles = StyleSheet.create({
 
   navItem: {
     flex: 1,
-    minHeight: 58,
-    borderRadius: 18,
+    height: 50,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
   },
 
   navItemActive: {
-    backgroundColor: "rgba(103,232,249,0.12)",
+    backgroundColor: "rgba(103,232,249,0.10)",
     borderWidth: 1,
     borderColor: "rgba(103,232,249,0.28)",
   },
 
   icon: {
     color: colors.text3,
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: "900",
   },
 
@@ -117,7 +124,8 @@ const styles = StyleSheet.create({
 
   label: {
     color: colors.text3,
-    fontSize: 11,
+    fontSize: 10,
+    letterSpacing: 0.3,
     fontWeight: "800",
   },
 

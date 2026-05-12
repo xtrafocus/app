@@ -10,6 +10,8 @@ import {
   View,
 } from "react-native";
 
+import { GlassCard } from "../src/components/ui/GlassCard";
+
 import {
   FinancialProfile,
   getFinancialProfile,
@@ -28,6 +30,8 @@ import {
 import { BottomNav } from "../src/components/bottomnav";
 
 import { colors, gradients, radius, spacing } from "../src/theme/theme";
+
+import { calculateDynamicScore } from "../src/storage/financialProfile";
 
 function formatMoney(value: number) {
   return new Intl.NumberFormat("es-ES", {
@@ -140,8 +144,11 @@ export default function DashboardScreen() {
     );
   }
 
-  const score = profile.score;
-
+  const score = calculateDynamicScore({
+    baseScore: profile.score,
+    goals,
+    decisions,
+  });
   const activeGoal = goals.find((goal) => goal.isPrimary) ?? goals[0] ?? null;
   const activeGoalProgress = activeGoal ? getGoalProgress(activeGoal) : 0;
   const activeGoalRemaining = activeGoal ? getRemaining(activeGoal) : 0;
@@ -151,6 +158,31 @@ export default function DashboardScreen() {
   const latestDecisionColor = latestDecision
     ? getDecisionToneColor(latestDecision.tone)
     : colors.cyan;
+
+  const timelineSteps = [
+    {
+      id: "profile",
+      title: "Diagnóstico completado",
+      status: profile ? "done" : "locked",
+    },
+    {
+      id: "goal",
+      title: activeGoal
+        ? "Objetivo principal creado"
+        : "Crea tu primer objetivo",
+      status: activeGoal ? "done" : "active",
+    },
+    {
+      id: "weekly",
+      title: "Completa tu Focus semanal",
+      status: decisions.length > 0 ? "active" : "locked",
+    },
+    {
+      id: "score",
+      title: "Llega a Focus Score 60",
+      status: score >= 60 ? "done" : "locked",
+    },
+  ];
 
   return (
     <View style={styles.screen}>
@@ -179,156 +211,202 @@ export default function DashboardScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.scoreCard}>
-            <View style={styles.scoreTop}>
-              <View>
-                <Text style={styles.cardKicker}>FOCUS SCORE</Text>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => router.push("/weekly-focus" as any)}
+          >
+            <GlassCard highlighted>
+              <View style={styles.scoreTop}>
+                <View>
+                  <Text style={styles.cardKicker}>FOCUS SCORE</Text>
 
-                <View style={styles.scoreRow}>
-                  <Text style={styles.score}>{score}</Text>
-                  <Text style={styles.scoreMax}>/100</Text>
+                  <View style={styles.scoreRow}>
+                    <Text style={styles.score}>{score}</Text>
+                    <Text style={styles.scoreMax}>/100</Text>
+                  </View>
+                </View>
+
+                <View style={styles.scoreStatus}>
+                  <Text style={styles.scoreStatusText}>
+                    {score < 40
+                      ? "Urgente"
+                      : score < 60
+                        ? "Base"
+                        : score < 80
+                          ? "Estable"
+                          : "Avanzado"}
+                  </Text>
                 </View>
               </View>
 
-              <View style={styles.scoreStatus}>
-                <Text style={styles.scoreStatusText}>
-                  {score < 40
-                    ? "Urgente"
-                    : score < 60
-                      ? "Base"
-                      : score < 80
-                        ? "Estable"
-                        : "Avanzado"}
-                </Text>
+              <View style={styles.progressTrack}>
+                <LinearGradient
+                  colors={gradients.main}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.progressFill, { width: `${score}%` }]}
+                />
               </View>
-            </View>
 
-            <View style={styles.progressTrack}>
-              <LinearGradient
-                colors={gradients.main}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={[styles.progressFill, { width: `${score}%` }]}
-              />
-            </View>
+              <Text style={styles.profileName}>{profile.profile}</Text>
+              <Text style={styles.scoreInsight}>{profile.insight}</Text>
+              <View style={styles.timeline}>
+                <Text style={styles.timelineTitle}>Tu progreso</Text>
 
-            <Text style={styles.profileName}>{profile.profile}</Text>
-            <Text style={styles.scoreInsight}>{profile.insight}</Text>
-          </View>
+                {timelineSteps.map((step) => {
+                  const active = step.status === "active";
+                  const done = step.status === "done";
 
-          <View style={styles.priorityCard}>
+                  return (
+                    <View key={step.id} style={styles.timelineItem}>
+                      <View
+                        style={[
+                          styles.timelineDot,
+                          done && styles.timelineDotDone,
+                          active && styles.timelineDotActive,
+                        ]}
+                      />
+
+                      <Text
+                        style={[
+                          styles.timelineText,
+                          done && styles.timelineTextDone,
+                          active && styles.timelineTextActive,
+                        ]}
+                      >
+                        {step.title}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text style={styles.scoreCardCTA}>🔥 Abrir Focus semanal</Text>
+            </GlassCard>
+          </TouchableOpacity>
+
+          <View style={{ marginTop: spacing.lg }} />
+
+          <GlassCard>
             <Text style={styles.cardKicker}>PRIORIDAD ACTUAL</Text>
             <Text style={styles.priorityTitle}>{profile.priority}</Text>
             <Text style={styles.priorityText}>
               Esta es la zona donde XTRA FOCUS cree que puedes generar más
               impacto ahora mismo.
             </Text>
-          </View>
+          </GlassCard>
+
+          <View style={{ marginTop: spacing.lg }} />
 
           <TouchableOpacity
             activeOpacity={0.86}
-            style={styles.nextMoveCard}
             onPress={() => router.push("/goals" as any)}
           >
-            <View style={styles.nextMoveIcon}>
-              <Text style={styles.nextMoveEmoji}>
-                {activeGoal ? getGoalIcon(activeGoal.type) : "⚡"}
-              </Text>
-            </View>
+            <GlassCard>
+              <View style={styles.nextMoveIcon}>
+                <Text style={styles.nextMoveEmoji}>
+                  {activeGoal ? getGoalIcon(activeGoal.type) : "⚡"}
+                </Text>
+              </View>
 
-            <View style={styles.nextMoveCopy}>
-              <Text style={styles.cardKicker}>
-                {activeGoal ? "OBJETIVO ACTIVO" : "SIGUIENTE MOVIMIENTO"}
-              </Text>
+              <View style={styles.nextMoveCopy}>
+                <Text style={styles.cardKicker}>
+                  {activeGoal ? "OBJETIVO ACTIVO" : "SIGUIENTE MOVIMIENTO"}
+                </Text>
 
-              <Text style={styles.nextMoveTitle}>
-                {activeGoal
-                  ? activeGoal.title
-                  : "Crea tu primer objetivo activo."}
-              </Text>
+                <Text style={styles.nextMoveTitle}>
+                  {activeGoal
+                    ? activeGoal.title
+                    : "Crea tu primer objetivo activo."}
+                </Text>
 
-              <Text style={styles.nextMoveText}>
-                {activeGoal
-                  ? `${activeGoalProgress}% completado. Te faltan ${formatMoney(
-                      activeGoalRemaining,
-                    )}.`
-                  : "Elige una meta concreta para convertir tu prioridad en pasos semanales."}
-              </Text>
+                <Text style={styles.nextMoveText}>
+                  {activeGoal
+                    ? `${activeGoalProgress}% completado. Te faltan ${formatMoney(
+                        activeGoalRemaining,
+                      )}.`
+                    : "Elige una meta concreta para convertir tu prioridad en pasos semanales."}
+                </Text>
 
-              {activeGoal ? (
-                <View style={styles.dashboardGoalPreview}>
-                  <View style={styles.dashboardProgressTrack}>
-                    <LinearGradient
-                      colors={gradients.main}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={[
-                        styles.dashboardProgressFill,
-                        { width: `${activeGoalProgress}%` },
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.dashboardGoalStats}>
-                    <View>
-                      <Text style={styles.dashboardStatValue}>
-                        {formatMoney(activeGoalWeekly)}
-                      </Text>
-                      <Text style={styles.dashboardStatLabel}>semanal</Text>
+                {activeGoal ? (
+                  <View style={styles.dashboardGoalPreview}>
+                    <View style={styles.dashboardProgressTrack}>
+                      <LinearGradient
+                        colors={gradients.main}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[
+                          styles.dashboardProgressFill,
+                          { width: `${activeGoalProgress}%` },
+                        ]}
+                      />
                     </View>
 
-                    <View>
-                      <Text style={styles.dashboardStatValue}>
-                        {activeGoalMonths > 0 ? activeGoalMonths : 0}
-                      </Text>
-                      <Text style={styles.dashboardStatLabel}>meses</Text>
+                    <View style={styles.dashboardGoalStats}>
+                      <View>
+                        <Text style={styles.dashboardStatValue}>
+                          {formatMoney(activeGoalWeekly)}
+                        </Text>
+                        <Text style={styles.dashboardStatLabel}>semanal</Text>
+                      </View>
+
+                      <View>
+                        <Text style={styles.dashboardStatValue}>
+                          {activeGoalMonths > 0 ? activeGoalMonths : 0}
+                        </Text>
+                        <Text style={styles.dashboardStatLabel}>meses</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
-              ) : null}
-            </View>
+                ) : null}
+              </View>
+            </GlassCard>
           </TouchableOpacity>
 
+          <View style={{ marginTop: spacing.lg }} />
           <Text style={styles.sectionTitle}>Acciones rápidas</Text>
 
           <View style={styles.actionGrid}>
             <TouchableOpacity
               activeOpacity={0.86}
-              style={styles.actionCard}
+              style={{ flex: 1 }}
               onPress={() => router.push("/goals" as any)}
             >
-              <View style={styles.actionIcon}>
-                <Text style={styles.actionEmoji}>🎯</Text>
-              </View>
+              <GlassCard>
+                <View style={styles.actionIcon}>
+                  <Text style={styles.actionEmoji}>🎯</Text>
+                </View>
 
-              <Text style={styles.actionTitle}>
-                {activeGoal ? "Ver objetivos" : "Crear objetivo"}
-              </Text>
+                <Text style={styles.actionTitle}>
+                  {activeGoal ? "Ver objetivos" : "Crear objetivo"}
+                </Text>
 
-              <Text style={styles.actionText}>
-                {activeGoal
-                  ? "Actualiza tu progreso o crea una nueva meta."
-                  : "Fondo de emergencia, inversión, vivienda o deuda."}
-              </Text>
+                <Text style={styles.actionText}>
+                  {activeGoal
+                    ? "Actualiza tu progreso o crea una nueva meta."
+                    : "Fondo de emergencia, inversión, vivienda o deuda."}
+                </Text>
+              </GlassCard>
             </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.86}
-              style={styles.actionCard}
+              style={{ flex: 1 }}
               onPress={() => router.push("/decide" as any)}
             >
-              <View style={styles.actionIcon}>
-                <Text style={styles.actionEmoji}>🧠</Text>
-              </View>
+              <GlassCard>
+                <View style={styles.actionIcon}>
+                  <Text style={styles.actionEmoji}>🧠</Text>
+                </View>
 
-              <Text style={styles.actionTitle}>Decidir algo</Text>
+                <Text style={styles.actionTitle}>Decidir algo</Text>
 
-              <Text style={styles.actionText}>
-                Simula una compra, cambio o decisión importante.
-              </Text>
+                <Text style={styles.actionText}>
+                  Simula una compra, cambio o decisión importante.
+                </Text>
+              </GlassCard>
             </TouchableOpacity>
           </View>
-          <View style={styles.latestDecisionCard}>
+          <GlassCard>
             <View style={styles.latestDecisionHeader}>
               <View>
                 <Text style={styles.cardKicker}>ÚLTIMA DECISIÓN</Text>
@@ -400,26 +478,30 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
               </>
             )}
-          </View>
+          </GlassCard>
+
+          <View style={{ marginTop: spacing.lg }} />
+
           <TouchableOpacity
             activeOpacity={0.86}
-            style={styles.weekCard}
             onPress={() => router.push("/weekly-focus" as any)}
           >
-            <Text style={styles.cardKicker}>FOCUS SEMANAL</Text>
+            <GlassCard>
+              <Text style={styles.cardKicker}>FOCUS SEMANAL</Text>
 
-            <Text style={styles.weekTitle}>
-              Esta semana no busques hacerlo todo.
-            </Text>
+              <Text style={styles.weekTitle}>
+                Esta semana no busques hacerlo todo.
+              </Text>
 
-            <Text style={styles.weekText}>
-              Abre tu Focus semanal y completa una sola acción recomendada por
-              XTRA FOCUS.
-            </Text>
+              <Text style={styles.weekText}>
+                Abre tu Focus semanal y completa una sola acción recomendada por
+                XTRA FOCUS.
+              </Text>
 
-            <View style={styles.weekButton}>
-              <Text style={styles.weekButtonText}>Abrir Focus semanal →</Text>
-            </View>
+              <View style={styles.weekButton}>
+                <Text style={styles.weekButtonText}>Abrir Focus semanal →</Text>
+              </View>
+            </GlassCard>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -461,7 +543,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
-    paddingBottom: 140,
+    paddingBottom: 110,
   },
 
   header: {
@@ -589,15 +671,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  priorityCard: {
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    marginBottom: spacing.lg,
-  },
-
   priorityTitle: {
     color: colors.text,
     fontSize: 24,
@@ -611,17 +684,6 @@ const styles = StyleSheet.create({
     color: colors.text2,
     fontSize: 14,
     lineHeight: 22,
-  },
-
-  nextMoveCard: {
-    flexDirection: "row",
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: "rgba(130, 160, 255, 0.22)",
-    backgroundColor: "rgba(255,255,255,0.04)",
-    marginBottom: spacing.xl,
   },
 
   nextMoveIcon: {
@@ -802,15 +864,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  latestDecisionCard: {
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    marginBottom: spacing.lg,
-  },
-
   latestDecisionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -888,5 +941,62 @@ const styles = StyleSheet.create({
     color: colors.cyan,
     fontSize: 14,
     fontWeight: "900",
+  },
+
+  scoreCardCTA: {
+    marginTop: spacing.md,
+    color: colors.cyan,
+    fontSize: 14,
+    fontWeight: "900",
+  },
+
+  timeline: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    gap: spacing.sm,
+  },
+
+  timelineTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "900",
+    marginBottom: 4,
+  },
+
+  timelineItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+
+  timelineDotDone: {
+    backgroundColor: colors.success,
+  },
+
+  timelineDotActive: {
+    backgroundColor: colors.cyan,
+  },
+
+  timelineText: {
+    color: colors.text3,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  timelineTextDone: {
+    color: colors.text2,
+  },
+
+  timelineTextActive: {
+    color: colors.text,
   },
 });

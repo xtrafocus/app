@@ -318,11 +318,15 @@ export default function DiagnosticScreen() {
       });
 
       await saveFinancialProfile({
+        baseScore: scoreData.score,
         score: scoreData.score,
+
         profile: scoreData.profile,
         priority: scoreData.priority,
         insight: scoreData.insight,
+
         answers: cleanAnswers,
+
         createdAt: new Date().toISOString(),
       });
 
